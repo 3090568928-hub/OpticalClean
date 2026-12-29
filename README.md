@@ -1,81 +1,41 @@
 # 光学去摩尔纹与去紫边引擎（OpticalClean）
 
+> 基于 Pillow 与 NumPy 的离线 2D FFT 自适应去摩尔纹、边缘去色散与抗振铃放大工具。
+
 [![CI](https://github.com/3090568928-hub/OpticalClean/actions/workflows/ci.yml/badge.svg)](https://github.com/3090568928-hub/OpticalClean/actions/workflows/ci.yml)
-![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-38bdf8)
-![Deps Pillow + NumPy](https://img.shields.io/badge/deps-Pillow%20%2B%20NumPy-10b981)
-![License MIT](https://img.shields.io/badge/license-MIT-64748b)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-**专为服装商拍打造的离线光学修复引擎：冻住衣服纱线清晰度去掉彩色彩虹摩尔纹，精准消除高对比边缘紫/绿边且绝不误伤紫色/绿色衣服本体。**
+## 核心能力
 
-仅依赖轻量的 `Pillow + NumPy` 与 Python 3.12 标准库——零 OpenCV、零大模型、零联网。仓库地址：[https://github.com/3090568928-hub/OpticalClean](https://github.com/3090568928-hub/OpticalClean)
+- **冻结亮度去摩尔纹（`remove_moire`）**：在 D65 CIE Lab 空间严格锁死 `L*` 亮度通道，仅对色度 `a*`/`b*` 执行 Moisan (2011) 周期平滑分解与 2D FFT 双尺度环形 CFAR 高斯陷波；合成基准尖峰能量降幅 `-96.6%`，高频亮度相关性 `luma_hf_corr >= 0.99`。
+- **窄带边缘去紫/绿边（`remove_fringing`）**：仅作用于高对比亮度边界 `1–5 px` 窄带并与邻域非边缘基线对比；基准色散降幅 `-77.6%`，非边缘纯紫/纯绿主体改动率 `0.00%`。
+- **抗光晕非振铃放大（`upscale_clean`）**：Lanczos-3 重采样叠加双线性 3×3 凸包络钳位与限幅亮度微锐化，抑制高对比阶跃边缘白边过冲。
+- **300% 滑块交互对比报告**：导出 `--sheet` 拼图与自包含深蓝灰 HTML 报告，包含前后滑块、8× 差异热力图、修复前后 2D FFT 频谱与陷波/色散掩码。
 
----
+## 快速开始
 
-## 它能帮你干什么
-
-- **冻住织物细节去摩尔纹（`-96.6%` 尖峰能量）**：在 D65 CIE Lab 空间严格锁死亮度通道 `L*`，只用 Moisan (2011) 周期平滑分解和 2D FFT 双尺度环形 CFAR 高斯陷波处理色度 `a*`/`b*`，去完彩虹伪色后纱线纹理照样锐利，且不向纯白翻领渗色。
-- **只删边缘紫/绿边，绝不误伤衣服本体（`-77.6%` 色散能量）**：把检测严格锁在高对比亮度边界 1–5 像素窄带内，并与邻域非边缘基线比对——纯紫色毛衣、纯绿色卫衣主体内部像素零改动，非边缘区域改动率 `0.00%`。
-- **抗光晕非振铃放大（`upscale_clean`）**：Lanczos-3 高解析度缩放叠加双线性凸包络钳位和亮度限幅微锐化，放大细节清晰但边缘不炸白边。
-- **生成 300% 局部滑块交互对比报告**：一键导出深蓝灰单文件 HTML 报告与 `--sheet` 拼图（含 300% 前后滑块、8× 差异热力图、修复前后 2D FFT 频谱与陷波/紫边掩码），断网双击即看。
-
-### 关键实测指标
-
-| 模块 | 核心指标 | 实测表现 |
-| :--- | :--- | :--- |
-| `remove_moire` | 摩尔纹频域尖峰能量降幅 | **`-96.6%`**（合成压力样图基准） |
-| `remove_moire` | 亮度高频纹理保留相关系数 `luma_hf_corr` | **`>= 0.99`**（严格冻结 `L*` 通道） |
-| `remove_fringing` | 高对比边缘紫/绿边综合降幅 | **`-77.6%`**（边缘 1–5 px 窄带精准替换） |
-| `remove_fringing` | 非边缘区域像素改动率 | **`0.00%`**（阈值 `< 1.0%`） |
-| `upscale_clean` | 高对比阶跃边 Halo 过冲 | 钳位收敛至近零振铃白边 |
-
----
-
-## 30 秒上手
+仅依赖 `Pillow` 与 `NumPy`，无需 OpenCV 或大模型：
 
 ```bash
-# 安装轻量依赖（仅 Pillow + NumPy）
 pip install -r requirements.txt
 
-# 查看版本与帮助
-python -B optical_clean.py --version
-python -B optical_clean.py --help
-
-# 1. 生成一张带人工彩虹摩尔纹与紫/绿边的极端压力测试图（含紫色织物对照块）
+# 生成含彩虹摩尔纹、紫/绿边及紫色对照块的合成测试图
 python -B optical_clean.py make-stress --out ./out/stress.png --width 640 --height 640
 
-# 2. 执行去摩尔纹 + 去紫/绿边，并输出 300% 拼图与交互式深蓝灰 HTML 报告
-python -B optical_clean.py clean --in ./out/stress.png --out-dir ./out/cleaned --moire 0.7 --defringe 0.7 --sheet --html ./out/report.html --json
+# 去摩尔纹 + 去紫/绿边，并导出 300% 拼图与离线交互报告
+python -B optical_clean.py clean --in ./out/stress.png --out-dir ./out/cleaned \
+  --moire 0.7 --defringe 0.7 --sheet --html ./out/report.html --json
 
-# 3. 批量处理整个目录并附带 2 倍抗光晕无振铃放大
-python -B optical_clean.py clean --in ./photos --out-dir ./photos_clean --upscale 2.0 --json-out ./out/batch.json
-
-# 运行离线单元测试（无需外部素材）
-python -B -m compileall -q optical_clean.py tests
-python -B -m unittest discover -s tests -v
+# 批量处理目录并执行 2 倍抗振铃放大
+python -B optical_clean.py clean --in ./photos --out-dir ./photos_clean \
+  --upscale 2.0 --json-out ./out/batch.json
 ```
 
----
+## 设计原则与安全边界
 
-## 工作原理
-
-```mermaid
-flowchart LR
-    A["输入商拍图 (PNG / JPG / WebP / TIFF)"] --> B["安全加载与归一化 (36MP / 64MiB / I;16 线性量化)"]
-    B --> C["remove_moire: Lab L* 冻结与 Moisan 2D FFT 自适应陷波"]
-    C --> D["remove_fringing: 1-5px 边缘窄带切线/同侧色度替换"]
-    D --> E["upscale_clean: 可选抗振铃 Lanczos 放大"]
-    E --> F["防覆写原子落盘与深蓝灰 300% 交互 HTML / Sheet 报告"]
-```
-
----
-
-## 安全与隐私边界
-
-- **防解压炸弹与放大 DoS**：硬限制单文件 `64 MiB`、单边 `12,000 px`、总像素 `36 MP`、最大放大倍率 `8.0×`（输出像素同样受 `36 MP` 上限约束），并拦截截断坏图与 `DecompressionBombWarning`。
-- **16-bit 与多色彩模式保真**：`I;16` 线性量化防全白过曝截断，`RGBA`/`LA`/`PA` 安全铺纯白棚拍底，`CMYK` 正常转 `RGB`。
-- **防原地覆写与重解析点穿越**：严格拒绝输出目录等于源目录、输出/硬链接/`--json-out` 指向源图，以及任何符号链接或 Windows NTFS Junction 重解析点（退出码 `2`）。
-- **离线深蓝灰报告**：主题 `#0f172a` / `#162033`，零外网 CDN、零纯黑 `#000000`、零 `setInterval`，完整 `html.escape` XSS 转义并自动脱敏 Windows / UNC / Unix 绝对路径。
-- **开源协议**：[MIT License](LICENSE)。
+- **防解压炸弹与放大 DoS**：硬限制单文件 `64 MiB`、单边 `12,000 px`、总像素 `36 MP` 与最大放大倍率 `8.0×`，拦截截断坏图与 `DecompressionBombWarning`。
+- **多色彩模式保真**：`I;16` / `I` / `F` 线性量化防过曝截断，`RGBA`/`LA`/`PA` 安全合底，`CMYK` 自动转 `RGB`。
+- **防覆写与重解析点防御**：拒绝原地目录/文件覆盖、硬链接别名、`--json-out` 冲突及符号链接/NTFS Junction（退出码 `2`）；离线 HTML 报告零 CDN、零 `#000000` 并脱敏绝对路径。
 
 ---
 
