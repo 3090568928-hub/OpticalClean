@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "optical-clean"
+version = "1.0.0"
+description = "Offline apparel photography 2D FFT adaptive moire suppression, purple/green edge defringing, and anti-ringing upscale engine."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+dependencies = [
+    "Pillow>=10.0",
+    "numpy>=1.26",
+]
+authors = [{ name = "3090568928-hub" }]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+
+[project.scripts]
+optical-clean = "optical_clean:main"
+
+[project.urls]
+Repository = "https://github.com/3090568928-hub/OpticalClean"
+
+[tool.setuptools]
+py-modules = ["optical_clean"]
